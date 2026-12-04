@@ -38,7 +38,11 @@ function verdict(a,f){
   if(a>=10 && f<3) return '⚠️ Burnout Warning';
   return '❌ Avoid';
 }
-
+async function viewResult(){
+  const { data: { user } } = await supabaseClient.auth.getUser();
+  if(!user) return alert('Please login again');
+  location.href = 'result.html?u=' + user.id;
+}
 async function load(){
   const { data:{ user } } = await supabaseClient.auth.getUser();
   if(!user){ location.href='index.html'; return; }
