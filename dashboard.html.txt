@@ -1,0 +1,86 @@
+File 2 - dashboard.html
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard - Pick Your Major</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:720px;margin:0 auto;padding:24px;line-height:1.5}
+  .card{border:1px solid #eee;border-radius:14px;padding:16px;margin:12px 0}
+  button{padding:12px 16px;border-radius:10px;background:#111;color:#fff;border:0;cursor:pointer;font-size:15px;margin:6px 6px 6px 0}
+  button.secondary{background:#fff;color:#111;border:1px solid #ddd}
+  a{color:#111;font-weight:600}
+</style>
+</head>
+<body>
+
+<h1>Dashboard</h1>
+<p id="user">Loading...</p>
+
+<div id="top"></div>
+<div id="list"></div>
+
+<button onclick="share()">Share My Result</button>
+<button class="secondary" onclick="logout()">Logout</button>
+
+<script src="supabase.js"></script>
+<script>
+const mods = ["Math","Physics","Chemistry","Biology","Logic & CS","People / Business & Work"];
+
+function verdict(a,f){
+  if(a>=12 && f>=4) return '🔥 Strong Match';
+  if(a>=10 && f>=3) return '✅ Good Match';
+  if(a<10 && f>=4) return '🌱 Growth Path';
+  if(a>=10 && f<3) return '⚠️ Burnout Warning';
+  return '❌ Avoid';
+}
+
+async function load(){
+  const { data:{ user } } = await supabaseClient.auth.getUser();
+  if(!user){ location.href='index.html'; return; }
+  document.getElementById('user').innerText = 'Logged in as: ' + user.email;
+
+  const { data } = await supabaseClient.from('results').select('*').eq('user_id', user.id);
+  const map = {};
+  (data||[]).forEach(r => map[r.module] = r);
+
+  let html = '';
+  mods.forEach(m => {
+    const r = map[m];
+    if(r){
+      html += `<div class="card"><b>${m}</b><br>Aptitude ${r.aptitude}/15 • Fit ${r.fit}/5 • ${verdict(r.aptitude,r.fit)}<br><a href="test.html?module=${encodeURIComponent(m)}">Retake</a> • <a href="result.html?u=${user.id}">View Result</a></div>`;
+    } else {
+      html += `<div class="card"><b>${m}</b><br>Not done yet<br><a href="test.html?module=${encodeURIComponent(m)}">Start Test (20 min)</a></div>`;
+    }
+  });
+  document.getElementById('list').innerHTML = html;
+
+  const done = (data||[]).sort((a,b) => (b.aptitude + b.fit*1.5) - (a.aptitude + a.fit*1.5));
+  if(done.length){
+    document.getElementById('top').innerHTML = `<div class="card"><h3>Your Top 2 So Far</h3>🥇 ${done[0].module} - ${done[0].aptitude}/15 + ${done[0].fit}/5 - ${verdict(done[0].aptitude,done[0].fit)}<br>${done[1] ? `🥈 ${done[1].module} - ${done[1].aptitude}/15 + ${done[1].fit}/5 - ${verdict(done[1].aptitude,done[1].fit)}` : ''}</div>`;
+  }
+  window._user = user;
+  window._done = done;
+}
+
+function share(){
+  const u = window._user;
+  const link = location.origin + '/result.html?u=' + u.id;
+  const lines = (window._done||[]).map((d,i) => `${i==0?'🥇':'🥈'} ${d.module} (${d.aptitude}/15 + ${d.fit}/5 - ${verdict(d.aptitude,d.fit)})`).join('\n');
+  const txt = `🎓 My Pick Your Major Result:\n${lines}\nTake the test: pickyourmajor.app`;
+  if(navigator.share){ navigator.share({ text: txt, url: link }); }
+  else { navigator.clipboard.writeText(txt + ' ' + link); alert('Copied!'); }
+}
+
+async function logout(){
+  await supabaseClient.auth.signOut();
+  location.href = 'index.html';
+}
+
+load();
+</script>
+</body>
+</html>

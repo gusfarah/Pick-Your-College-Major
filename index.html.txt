@@ -1,0 +1,76 @@
+File 1 - index.html
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pick Your Major - pickyourmajor.app</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:720px;margin:0 auto;padding:24px;line-height:1.5;color:#111}
+  input,button{width:100%;padding:12px;margin:8px 0;border-radius:10px;border:1px solid #ddd;font-size:16px;box-sizing:border-box}
+  button{background:#111;color:#fff;cursor:pointer;border:0}
+  button.secondary{background:#fff;color:#111;border:1px solid #ddd}
+  .card{border:1px solid #eee;border-radius:14px;padding:16px;margin:12px 0}
+  .badge{display:inline-block;background:#eef;padding:4px 10px;border-radius:999px;font-size:13px}
+</style>
+</head>
+<body>
+
+<h1>🎓 Pick Your Major</h1>
+<p><b>Pick your major in 120 minutes with real aptitude + fit, not just interest.</b></p>
+<p><span class="badge">6 Modules</span> <span class="badge">120 Questions</span> <span class="badge">120 min total</span></p>
+
+<div class="card">
+  <h3>Login / Sign Up</h3>
+  <input id="email" type="email" placeholder="Email">
+  <input id="password" type="password" placeholder="Password">
+  <button onclick="signUp()">Sign Up with Email</button>
+  <button class="secondary" onclick="signIn()">Login with Email</button>
+  <button onclick="google()">Continue with Google</button>
+  <p id="msg"></p>
+</div>
+
+<div class="card">
+  <h3>How it works</h3>
+  <p><b>6 Modules:</b> Math • Physics • Chemistry • Biology • Logic & CS • People / Business & Work</p>
+  <p><b>20 Questions per module:</b> 15 Aptitude + 5 Personality</p>
+  <p><b>Time:</b> 20 min per module</p>
+  <p><b>Scoring:</b> Aptitude /15 + Fit /5 — Total = Aptitude + Fit x 1.5</p>
+  <p><b>Result:</b> You get your Top 2 majors + a share link for parents.</p>
+</div>
+
+<div class="card">
+  <h3>Verdicts</h3>
+  <p>🔥 Strong Match — Go for it<br>
+  ✅ Good Match — Go, with prep<br>
+  🌱 Growth Path — Loves it, needs foundation<br>
+  ⚠️ Burnout Warning — Can do it, will hate it<br>
+  ❌ Avoid — Pick something else</p>
+</div>
+
+<script src="supabase.js"></script>
+<script>
+async function signUp(){
+  const e = document.getElementById('email').value;
+  const p = document.getElementById('password').value;
+  const { error } = await supabaseClient.auth.signUp({ email: e, password: p });
+  document.getElementById('msg').innerText = error ? error.message : 'Check your email, then login.';
+}
+async function signIn(){
+  const e = document.getElementById('email').value;
+  const p = document.getElementById('password').value;
+  const { error } = await supabaseClient.auth.signInWithPassword({ email: e, password: p });
+  if(error) document.getElementById('msg').innerText = error.message;
+  else location.href = 'dashboard.html';
+}
+async function google(){
+  await supabaseClient.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: location.origin + '/dashboard.html' }
+  });
+}
+</script>
+</body>
+</html>

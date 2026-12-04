@@ -1,0 +1,389 @@
+File 3 - test.html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Test - Pick Your Major</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+ body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:720px;margin:0 auto;padding:24px;line-height:1.5}
+ button{padding:12px 16px;border-radius:10px;background:#111;color:#fff;border:0;cursor:pointer;width:100%;margin:6px 0;font-size:16px}
+.opt{border:1px solid #ddd;padding:12px;border-radius:10px;margin:8px 0;cursor:pointer}
+.opt.sel{background:#eef;border-color:#111}
+.progress{height:8px;background:#eee;border-radius:999px;overflow:hidden}
+.progress div{height:100%;background:#111;width:0%}
+</style>
+</head>
+<body>
+
+<h1 id="title">Test</h1>
+<p>Time left: <b id="timer">20:00</b> • Question <span id="num">1</span>/20 • Personality ~30s • Problem-solving ~70s</p>
+<div class="progress"><div id="bar"></div></div>
+<div id="q"></div>
+<button id="nextBtn" onclick="next()">Next / Finish</button>
+
+<div id="breather" style="display:none;text-align:center;padding:20px 0">
+ <h2>☕ 2-Min Breather</h2>
+ <p>Module done. Stand up, drink water, breathe.<br>Next module starts in <b id="breatherTimer">2:00</b></p>
+ <button onclick="location.href='dashboard.html'">Skip Breather → Dashboard</button>
+</div>
+
+<script src="supabase.js"></script>
+<script>
+const MODULES = {
+ "Math": {
+ aptitude: [
+ ["A jacket is $80. After a 25% discount, what is the price?", ["$55","$60","$65","$70"], 1],
+ ["If 3x - 7 = 11, what is x?", ["5","6","7","8"], 1],
+ ["What is the next number: 5, 11, 23, 47, ?", ["71","83","95","96"], 2],
+ ["A car travels 180 km in 3 hours. What is its average speed?", ["50 km/h","55 km/h","60 km/h","65 km/h"], 2],
+ ["What is 40% of 250?", ["80","90","100","120"], 2],
+ ["What is the area of a triangle with base 10 and height 6?", ["30","40","60","15"], 0],
+ ["If y = 2x + 3 and x = 4, what is y?", ["9","10","11","12"], 2],
+ ["A number is increased by 20% then decreased by 20%. Compared to original, it is?", ["Same","4% less","4% more","20% less"], 1],
+ ["What is (2^3) x (2^2)?", ["16","32","64","10"], 1],
+ ["If 4 workers finish a job in 6 days, how long for 8 workers (same pace)?", ["2 days","3 days","4 days","12 days"], 1],
+ ["What is the value of x if x^2 = 144?", ["11","12","13","14"], 1],
+ ["A rectangle has perimeter 30 and length 10. What is its width?", ["5","6","7","8"], 0],
+ ["If f(x) = x^2 - 3x + 2, what is f(3)?", ["0","1","2","3"], 2],
+ ["What is the slope of the line through (1,2) and (3,8)?", ["2","3","4","6"], 1],
+ ["A bag has 3 red and 2 blue balls. Probability of picking red at random?", ["2/5","3/5","1/3","1/2"], 1]
+ ],
+ fit: [
+ "I enjoy solving puzzles and problems for fun.",
+ "I like working with numbers and patterns.",
+ "I enjoy long, focused analytical work.",
+ "I would enjoy a career that is heavily math-based.",
+ "I find satisfaction in getting the exact right answer."
+ ]
+ },
+ "Physics": {
+ aptitude: [
+ ["A car accelerates from 0 to 20 m/s in 5 s. What is its acceleration?", ["2 m/s2","4 m/s2","5 m/s2","10 m/s2"], 1],
+ ["What is the unit of energy?", ["Newton","Watt","Joule","Volt"], 2],
+ ["If a force of 10 N pushes a 2 kg object, what is its acceleration?", ["2 m/s2","5 m/s2","10 m/s2","20 m/s2"], 1],
+ ["Which travels fastest in vacuum?", ["Sound","Light","Heat","Water wave"], 1],
+ ["A ball is dropped. After 2 s (g=10), its speed is about?", ["10 m/s","20 m/s","30 m/s","40 m/s"], 1],
+ ["What does a thermometer measure?", ["Heat","Energy","Temperature","Pressure"], 2],
+ ["If you double the speed of an object, its kinetic energy becomes?", ["Same","Double","4x","8x"], 2],
+ ["A 5 kg object weighs about how much on Earth (g=10)?", ["5 N","10 N","50 N","100 N"], 2],
+ ["Which is an example of friction helping us?", ["Walking","Slipping on ice","Car skidding","Ball rolling forever"], 0],
+ ["Power of 100 J of work done in 5 s is?", ["10 W","20 W","50 W","500 W"], 1],
+ ["Two identical charges repel with force F. If distance doubles, force becomes?", ["F/2","F/4","2F","4F"], 1],
+ ["A wave has frequency 5 Hz and wavelength 2 m. Its speed is?", ["2.5 m/s","7 m/s","10 m/s","25 m/s"], 2],
+ ["An object moves at constant velocity. Net force on it is?", ["Zero","Positive","Negative","Increasing"], 0],
+ ["If a circuit has 12 V and 3 Ohms, current is?", ["3 A","4 A","9 A","36 A"], 1],
+ ["A 1000 kg car at 10 m/s has momentum of?", ["100 kg m/s","1000 kg m/s","10000 kg m/s","100000 kg m/s"], 2]
+ ],
+ fit: [
+ "I enjoy understanding how things work in the physical world.",
+ "I like experiments and hands-on building.",
+ "I enjoy physics problems even when they are hard.",
+ "I would enjoy a career in engineering or physics.",
+ "I like figuring out why machines / systems fail."
+ ]
+ },
+ "Chemistry": {
+ aptitude: [
+ ["What is the chemical symbol for Sodium?", ["So","Na","Sd","N"], 1],
+ ["What is pH of a neutral solution at 25°C?", ["0","5","7","14"], 2],
+ ["Which gas is needed for combustion?", ["Nitrogen","Oxygen","Carbon dioxide","Hydrogen"], 1],
+ ["What is H2SO4 commonly called?", ["Hydrochloric acid","Sulfuric acid","Nitric acid","Acetic acid"], 1],
+ ["How many protons does Carbon (atomic number 6) have?", ["4","6","8","12"], 1],
+ ["Which is a compound?", ["Oxygen","Gold","Water","Iron"], 2],
+ ["What happens when you add acid to a base?", ["It becomes more acidic","Neutralization","It explodes always","It freezes"], 1],
+ ["What is the main gas in air?", ["Oxygen","Carbon dioxide","Nitrogen","Helium"], 2],
+ ["Which element is a noble gas?", ["Chlorine","Argon","Bromine","Oxygen"], 1],
+ ["If you dilute an acid with water, its pH will?", ["Decrease","Increase","Stay same","Become 0"], 1],
+ ["What is the formula for Calcium Carbonate?", ["CaCO3","CaCl2","CaO","CaSO4"], 0],
+ ["How many moles in 36 g of water (H2O = 18 g/mol)?", ["1 mol","2 mol","3 mol","4 mol"], 1],
+ ["Which reaction releases heat?", ["Endothermic","Exothermic","Photosynthesis","Melting ice"], 1],
+ ["Balance: CH4 + 2O2 -> CO2 + ? H2O", ["1","2","3","4"], 1],
+ ["Which has the highest concentration if 10g salt in 100mL vs 10g in 200mL?", ["First is double","Second is double","Same","Cannot tell"], 0]
+ ],
+ fit: [
+ "I enjoy lab work and experiments.",
+ "I like understanding reactions and materials.",
+ "I am careful and precise in detailed work.",
+ "I would enjoy a career in medicine / chemistry / pharmacy.",
+ "I enjoy learning how drugs / materials are made."
+ ]
+ },
+ "Biology": {
+ aptitude: [
+ ["What is DNA?", ["Protein","Genetic material","Cell wall","Hormone"], 1],
+ ["What do plants use for photosynthesis?", ["Moonlight","Sunlight","Darkness","Sound"], 1],
+ ["What is the powerhouse of the cell?", ["Nucleus","Mitochondria","Ribosome","Golgi"], 1],
+ ["How many legs does a spider have?", ["6","8","4","10"], 1],
+ ["What do humans breathe in?", ["Carbon dioxide","Oxygen","Nitrogen only","Helium"], 1],
+ ["What is the function of red blood cells?", ["Carry oxygen","Fight infection","Clot","Digest"], 0],
+ ["What is the largest organ in human body?", ["Heart","Liver","Skin","Lung"], 2],
+ ["What is the basic unit of life?", ["Atom","Cell","Organ","Tissue"], 1],
+ ["Where is insulin produced?", ["Liver","Pancreas","Kidney","Heart"], 1],
+ ["What is the normal human body temp approx?", ["37°C","40°C","35°C","30°C"], 0],
+ ["Which is a mammal?", ["Shark","Dolphin","Lizard","Frog"], 1],
+ ["What does the heart pump?", ["Air","Blood","Water","Lymph only"], 1],
+ ["What is the function of white blood cells?", ["Carry oxygen","Fight infection","Carry nutrients","Produce hormones"], 1],
+ ["How many chromosomes do humans have?", ["23","46","22","44"], 1],
+ ["What is the process plants use to make food?", ["Respiration","Photosynthesis","Digestion","Fermentation"], 1]
+ ],
+ fit: [
+ "I enjoy learning about the human body and health.",
+ "I care about helping sick people get better.",
+ "I can handle seeing blood / hospitals / patients.",
+ "I would enjoy a long career in medicine / health.",
+ "I enjoy biology even when it requires heavy memorization."
+ ]
+ },
+ "Logic & CS": {
+ aptitude: [
+ ["What comes next: 1, 1, 2, 3, 5, ?", ["6","7","8","9"], 2],
+ ["If ALL cats are animals, and Tom is a cat, Tom is?", ["Animal","Not animal","Plant","Unknown"], 0],
+ ["What does CPU stand for?", ["Central Processing Unit","Computer Personal Unit","Central Program Unit","Core Processing Unit"], 0],
+ ["Which is a programming language?", ["Python","Snake","Table","Window"], 0],
+ ["What is 101 in binary in decimal?", ["3","5","4","2"], 1],
+ ["If A > B and B > C, then A ? C", ["A > C","A < C","A = C","Unknown"], 0],
+ ["What is an algorithm?", ["Step-by-step solution","Computer part","Internet cable","Screen"], 0],
+ ["Which is used to store data?", ["Variable","Screen","Keyboard","Mouse"], 0],
+ ["What is 2 + 2 * 3?", ["12","8","10","6"], 1],
+ ["If today is Monday, what day in 7 days?", ["Tuesday","Monday","Sunday","Wednesday"], 1],
+ ["What does HTML do?", ["Structures web pages","Makes coffee","Stores files","Runs games only"], 0],
+ ["Which loop runs 3 times: for i in range(3)?", ["3","2","4","1"], 0],
+ ["What is the output of: print(2+3)?", ["5","23","6","Error"], 0],
+ ["If x=5, x+1 = ?", ["4","5","6","7"], 2],
+ ["Which is true: 5 > 3 AND 2 > 1?", ["True","False","Maybe","Neither"], 0]
+ ],
+ fit: [
+ "I enjoy solving logic puzzles and coding problems.",
+ "I like building things with computers / apps.",
+ "I enjoy debugging and figuring out why something doesn't work.",
+ "I would enjoy a career in tech / CS / data.",
+ "I can sit for hours focused on a logic problem."
+ ]
+ },
+ "People / Business & Work": {
+ aptitude: [
+ ["If you sell for $100 and cost is $60, profit is?", ["$40","$60","$100","$160"], 0],
+ ["What is revenue - cost = ?", ["Loss","Profit","Tax","Debt"], 1],
+ ["If price goes up and demand goes down, this is?", ["Supply","Demand law","Inflation","Tax"], 1],
+ ["What is a budget?", ["Plan for money","Bank card","Loan","Tax form"], 0],
+ ["If you invest $100 at 10%, after 1 year you have?", ["$100","$110","$90","$120"], 1],
+ ["What is marketing?", ["Making products","Promoting / selling","Counting money","Hiring"], 1],
+ ["What is a customer?", ["Buyer","Seller","Bank","Boss"], 0],
+ ["What is 20% of 500?", ["50","100","200","20"], 1],
+ ["If a team has conflict, best first step?", ["Listen to both sides","Ignore it","Fire someone","Yell"], 0],
+ ["What is leadership?", ["Guiding a team","Ordering only","Doing everything alone","Avoiding decisions"], 0],
+ ["What is an invoice?", ["Bill for payment","Receipt for gift","Contract","Resume"], 0],
+ ["If sales double and costs stay same, profit?", ["Falls","Stays","Rises","Zero"], 2],
+ ["What is interest?", ["Cost of borrowing money","Tax","Salary","Profit only"], 0],
+ ["A good presentation should be?", ["Clear and short","Long and confusing","No visuals","No practice"], 0],
+ ["What is negotiation?", ["Reaching agreement","Arguing to win only","Avoiding talk","Giving up"], 0]
+ ],
+ fit: [
+ "I enjoy talking to people and persuading / helping them.",
+ "I enjoy leading teams and organizing work.",
+ "I enjoy business, money, and entrepreneurship.",
+ "I would enjoy a career in business / law / management.",
+ "I enjoy public speaking and presenting."
+ ]
+ }
+};
+
+const mod = new URLSearchParams(location.search).get('module') || 'Math';
+document.getElementById('title').innerText = mod + ' - Test';
+let qs = [];
+MODULES[mod].aptitude.forEach((a,i) => {
+ qs.push({ q: a[0], options: a[1], correct: a[2], type: 'aptitude', label: (i<7?'Fair':i<12?'Fair-High':'High') });
+});
+MODULES[mod].fit.forEach(f => {
+ qs.push({ q: f, options: ["Strongly Disagree","Disagree","Neutral","Agree","Strongly Agree"], type: 'fit' });
+});
+let idx = 0, aptitude = 0, fitTotal = 0, fitCount = 0, selected = null, time = 1200;
+let timer = setInterval(() => {
+ time--;
+ let m = Math.floor(time/60), s = time%60;
+ document.getElementById('timer').innerText = `${m}:${s.toString().padStart(2,'0')}`;
+ if(time <= 0){ clearInterval(timer); finish(); }
+}, 1000);
+function render(){
+ const q = qs[idx];
+ document.getElementById('num').innerText = idx+1;
+ document.getElementById('bar').style.width = ((idx)/20*100) + '%';
+ selected = null;
+ document.getElementById('q').innerHTML = `<h3>${q.q}</h3><p style="color:#888;font-size:13px">${q.type==='aptitude' ? 'Aptitude - ' + q.label: 'Personality / Fit'}</p>` + q.options.map((o,i) => `<div class="opt" onclick="pick(${i},this)">${o}</div>`).join('');
+}
+function pick(i, el){
+ selected = i;
+ document.querySelectorAll('.opt').forEach(e => e.classList.remove('sel'));
+ el.classList.add('sel');
+}
+async function next(){
+ if(selected === null){ alert('Pick an answer'); return; }
+ const q = qs[idx];
+ if(q.type === 'aptitude'){ if(selected === q.correct) aptitude++; }
+ else { fitTotal += selected; fitCount++; }
+ idx++;
+ if(idx >= qs.length){ await finish(); }
+ else render();
+}
+async function finish(){
+ clearInterval(timer);
+ let fit = Math.round((fitTotal / Math.max(1, fitCount*4)) * 5);
+ const { data:{ user } } = await supabaseClient.auth.getUser();
+ if(!user){ alert('Please login first'); location.href='index.html'; return; }
+ await supabaseClient.from('results').upsert({ user_id: user.id, module: mod, aptitude: aptitude, fit: fit, time_seconds: 1200 - time }, { onConflict: 'user_id,module' });
+ document.getElementById('q').style.display = 'none';
+ document.getElementById('nextBtn').style.display = 'none';
+ document.getElementById('breather').style.display = 'block';
+ let b = 120;
+ let bt = setInterval(() => {
+ b--;
+ let m = Math.floor(b/60), s = b%60;
+ document.getElementById('breatherTimer').innerText = `${m}:${s.toString().padStart(2,'0')}`;
+ if(b <= 0){ clearInterval(bt); location.href = 'dashboard.html'; }
+ }, 1000);
+}
+render();
+</script>
+</body>
+</html>
+  "Biology": {
+    aptitude: [
+      ["What is the main function of the mitochondria?", ["Store DNA","Produce energy (ATP)","Make proteins","Control cell division"], 1],
+      ["Which process do plants use to convert sunlight into glucose?", ["Respiration","Photosynthesis","Fermentation","Digestion"], 1],
+      ["What is the basic unit of life?", ["Atom","Cell","Tissue","Organ"], 1],
+      ["Which blood cells carry oxygen?", ["White blood cells","Platelets","Red blood cells","Plasma cells"], 2],
+      ["What does DNA stand for?", ["Deoxyribonucleic acid","Diribonucleic acid","Deoxyribose acid","Dinucleic acid"], 0],
+      ["Where does most digestion happen in humans?", ["Stomach","Small intestine","Large intestine","Esophagus"], 1],
+      ["Which organ filters blood and produces urine?", ["Liver","Kidney","Spleen","Pancreas"], 1],
+      ["A person with blood type O can receive blood from?", ["O only","A only","AB only","Any type"], 0],
+      ["Which hormone lowers blood sugar?", ["Adrenaline","Insulin","Thyroxine","Glucagon"], 1],
+      ["If a trait is recessive, it shows when?", ["Always","Only when two copies present","Only in males","Never"], 1],
+      ["What is the function of the ribosome?", ["Make proteins","Break down waste","Store energy","Transport oxygen"], 0],
+      ["Which is an example of a virus?", ["E. coli","HIV","Yeast","Amoeba"], 1],
+      ["A plant cell has what an animal cell does NOT have?", ["Nucleus","Mitochondria","Chloroplast","Cell membrane"], 2],
+      ["If a mother is Aa and father is Aa, chance of child aa is?", ["0%","25%","50%","75%"], 1],
+      ["What happens to heart rate during exercise?", ["Decreases","Stays same","Increases","Stops"], 2]
+    ],
+    fit: [
+      "I enjoy learning about the human body and health.",
+      "I care about helping sick people get better.",
+      "I can handle seeing blood / hospitals / patients.",
+      "I would enjoy a long career in medicine / health.",
+      "I enjoy biology even when it requires heavy memorization."
+    ]
+  },
+  "Logic & CS": {
+    aptitude: [
+      ["What comes next: 2, 6, 12, 20, 30, ?", ["36","40","42","48"], 2],
+      ["If ALL programmers like logic, and Sara is a programmer, then Sara?", ["Likes logic","Hates logic","Is not human","Unknown"], 0],
+      ["What is 1011 in binary in decimal?", ["9","11","13","7"], 1],
+      ["If A is true and B is false, what is A AND B?", ["True","False","Maybe","Both"], 1],
+      ["Which is a valid variable name in most languages?", ["my_score","2score","my-score","my score"], 0],
+      ["What does a loop do?", ["Repeats instructions","Deletes data","Turns off computer","Makes a website"], 0],
+      ["If x = 5, and y = x + 3, what is y?", ["3","5","8","15"], 2],
+      ["What is 10 % 3 in programming (remainder)?", ["1","3","0","10"], 0],
+      ["Which is the fastest to find a name in a sorted list of 1,000,000?", ["Check one by one","Binary search","Random guess","Check last one"], 1],
+      ["If today is Wednesday, what day is it in 10 days?", ["Friday","Saturday","Sunday","Monday"], 1],
+      ["What is an IF statement used for?", ["Making a decision","Printing only","Storing files","Drawing"], 0],
+      ["How many times does this run? for i in range(4): print(i)", ["3","4","5","0"], 1],
+      ["What is the output of: print('2' + '3') in Python?", ["5","23","6","Error"], 1],
+      ["A password must have 2 letters (A-Z) and 2 digits. How many combos approx?", ["67600","2600","6760","10000"], 0],
+      ["If a function returns x * 2, and x = 7, it returns?", ["7","9","14","21"], 2]
+    ],
+    fit: [
+      "I enjoy solving logic puzzles and coding problems.",
+      "I like building things with computers / apps.",
+      "I enjoy debugging and figuring out why something doesn't work.",
+      "I would enjoy a career in tech / CS / data.",
+      "I can sit for hours focused on a logic problem."
+    ]
+  },
+  "People / Business & Work": {
+    aptitude: [
+      ["You sell for $120, cost is $80. What is profit % on cost?", ["40%","50%","33%","20%"], 1],
+      ["Revenue is $5,000, costs are $3,500. Profit is?", ["$1,500","$3,500","$5,000","$8,500"], 0],
+      ["If price goes up and people buy less, this is called?", ["Law of demand","Law of supply","Inflation","Recession"], 0],
+      ["You invest $1,000 at 10% per year. After 2 years (compound) you have?", ["$1,100","$1,200","$1,210","$1,1000"], 2],
+      ["What is a budget?", ["Plan for how money will be spent","A type of tax","A bank loan","A company logo"], 0],
+      ["A company has 20 employees. If 25% leave, how many remain?", ["5","10","15","18"], 2],
+      ["What is marketing mainly about?", ["Making products cheaper only","Understanding and reaching customers","Hiring staff","Paying taxes"], 1],
+      ["If a shop sells 100 items at $10, revenue is?", ["$100","$500","$1,000","$10,000"], 2],
+      ["Two people disagree at work. Best first step for a manager?", ["Listen to both sides","Pick a side immediately","Ignore it","Fire one"], 0],
+      ["What is interest on a loan?", ["Cost of borrowing money","Profit of a shop","Tax on sales","Salary"], 0],
+      ["If sales double and costs stay same, profit will?", ["Fall","Stay same","Rise","Become zero"], 2],
+      ["A good presentation should be?", ["Clear, short, and structured","Long and confusing","With no preparation","Only text, no examples"], 0],
+      ["What is negotiation?", ["Trying to reach an agreement that works for both","Winning by shouting","Avoiding discussion","Always giving in"], 0],
+      ["A product costs $40 to make. You want 25% profit on price. Selling price?", ["$50","$53.33","$45","$60"], 1],
+      ["If a team of 5 finishes a project in 10 days, how long for 10 people (same pace)?", ["5 days","10 days","20 days","2 days"], 0]
+    ],
+    fit: [
+      "I enjoy talking to people and persuading / helping them.",
+      "I enjoy leading teams and organizing work.",
+      "I enjoy business, money, and entrepreneurship.",
+      "I would enjoy a career in business / law / management.",
+      "I enjoy public speaking and presenting."
+    ]
+  }
+
+};
+
+const mod = new URLSearchParams(location.search).get('module') || 'Math';
+document.getElementById('title').innerText = mod + ' - Test';
+let qs = [];
+MODULES[mod].aptitude.forEach((a,i) => {
+  qs.push({ q: a[0], options: a[1], correct: a[2], type: 'aptitude', label: (i<7?'Fair':i<12?'Fair-High':'High') });
+});
+MODULES[mod].fit.forEach(f => {
+  qs.push({ q: f, options: ["Strongly Disagree","Disagree","Neutral","Agree","Strongly Agree"], type: 'fit' });
+});
+let idx = 0, aptitude = 0, fitTotal = 0, fitCount = 0, selected = null, time = 1200;
+let timer = setInterval(() => {
+  time--;
+  let m = Math.floor(time/60), s = time%60;
+  document.getElementById('timer').innerText = `${m}:${s.toString().padStart(2,'0')}`;
+  if(time <= 0){ clearInterval(timer); finish(); }
+}, 1000);
+function render(){
+  const q = qs[idx];
+  document.getElementById('num').innerText = idx+1;
+  document.getElementById('bar').style.width = ((idx)/20*100) + '%';
+  selected = null;
+  document.getElementById('q').innerHTML = `<h3>${q.q}</h3><p style="color:#888;font-size:13px">${q.type==='aptitude' ? 'Aptitude - ' + q.label : 'Personality / Fit'}</p>` + q.options.map((o,i) => `<div class="opt" onclick="pick(${i},this)">${o}</div>`).join('');
+}
+function pick(i, el){
+  selected = i;
+  document.querySelectorAll('.opt').forEach(e => e.classList.remove('sel'));
+  el.classList.add('sel');
+}
+async function next(){
+  if(selected === null){ alert('Pick an answer'); return; }
+  const q = qs[idx];
+  if(q.type === 'aptitude'){ if(selected === q.correct) aptitude++; }
+  else { fitTotal += selected; fitCount++; }
+  idx++;
+  if(idx >= qs.length){ await finish(); }
+  else render();
+}
+async function finish(){
+  clearInterval(timer);
+  let fit = Math.round((fitTotal / Math.max(1, fitCount*4)) * 5);
+  const { data:{ user } } = await supabaseClient.auth.getUser();
+  if(!user){ alert('Please login first'); location.href='index.html'; return; }
+  await supabaseClient.from('results').upsert({ user_id: user.id, module: mod, aptitude: aptitude, fit: fit, time_seconds: 1200 - time }, { onConflict: 'user_id,module' });
+  document.getElementById('q').style.display = 'none';
+  document.getElementById('nextBtn').style.display = 'none';
+  document.getElementById('breather').style.display = 'block';
+  let b = 120;
+  let bt = setInterval(() => {
+    b--;
+    let m = Math.floor(b/60), s = b%60;
+    document.getElementById('breatherTimer').innerText = `${m}:${s.toString().padStart(2,'0')}`;
+    if(b <= 0){ clearInterval(bt); location.href = 'dashboard.html'; }
+  }, 1000);
+}
+render();
+</script>
+</body>
+</html>

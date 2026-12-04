@@ -1,0 +1,50 @@
+File 4 - result.html
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Result - Pick Your Major</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:720px;margin:0 auto;padding:24px;line-height:1.5}
+  .card{border:1px solid #eee;border-radius:14px;padding:16px;margin:12px 0}
+  a{color:#111;font-weight:600}
+</style>
+</head>
+<body>
+
+<h1>🎓 Pick Your Major - Result</h1>
+<p>This is a share link. Anyone with this link can see the result.</p>
+<div id="out">Loading...</div>
+<p><a href="index.html">Take the test yourself → pickyourmajor.app</a></p>
+
+<script src="supabase.js"></script>
+<script>
+function verdict(a,f){
+  if(a>=12 && f>=4) return '🔥 Strong Match - Go for it';
+  if(a>=10 && f>=3) return '✅ Good Match - Go, with prep';
+  if(a<10 && f>=4) return '🌱 Growth Path - Loves it, needs foundation';
+  if(a>=10 && f<3) return '⚠️ Burnout Warning - Can do it, will hate it';
+  return '❌ Avoid - Pick something else';
+}
+
+async function load(){
+  const u = new URLSearchParams(location.search).get('u');
+  if(!u){ document.getElementById('out').innerText = 'No user id in link.'; return; }
+
+  const { data, error } = await supabaseClient.from('results').select('*').eq('user_id', u);
+  if(error){ document.getElementById('out').innerText = 'Error: ' + error.message; return; }
+  if(!data || !data.length){ document.getElementById('out').innerText = 'No results yet for this student.'; return; }
+
+  const s = [...data].sort((a,b) => (b.aptitude + b.fit*1.5) - (a.aptitude + a.fit*1.5));
+  document.getElementById('out').innerHTML = s.map((r,i) => {
+    const total = (r.aptitude + r.fit*1.5).toFixed(1);
+    return `<div class="card"><b>${i+1}. ${r.module}</b><br>Aptitude ${r.aptitude}/15 • Fit ${r.fit}/5 • Total ${total}<br>${verdict(r.aptitude, r.fit)}</div>`;
+  }).join('') + `<div class="card"><b>How to read this:</b><br>Aptitude = Can you do it? (test score)<br>Fit = Do you love it? (personality)<br>Total = Aptitude + Fit x 1.5<br><br>Top 2 = your best majors to choose from.</div>`;
+}
+load();
+</script>
+</body>
+</html>

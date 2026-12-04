@@ -1,0 +1,68 @@
+File 5 - admin.html
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin - Pick Your Major</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:900px;margin:0 auto;padding:24px;line-height:1.5}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  td,th{border:1px solid #ddd;padding:8px;text-align:left}
+  th{background:#f5f5f5}
+  button{padding:12px 16px;border-radius:10px;background:#111;color:#fff;border:0;cursor:pointer;font-size:15px;margin:6px 6px 6px 0}
+</style>
+</head>
+<body>
+
+<h1>Admin Dashboard</h1>
+<p id="msg">Loading...</p>
+<button onclick="exportCSV()">Export to Excel (CSV)</button>
+<div id="out"></div>
+
+<script src="supabase.js"></script>
+<script>
+// IMPORTANT: Change this to YOUR email before deploying
+const ADMIN_EMAILS = ["nabilfarah1993@gmail.com", "gusfarah007@gmail.com"];
+
+async function load(){
+  const { data:{ user } } = await supabaseClient.auth.getUser();
+  if(!user){
+    document.getElementById('msg').innerText = 'Please login first on index.html, then come back here.';
+    return;
+  }
+    if(!ADMIN_EMAILS.includes(user.email)){
+      document.getElementById('msg').innerText = 'Admin only. Logged in as: ' + user.email + ' — Admin emails are: ' + ADMIN_EMAILS.join(', ');
+    return;
+  }
+
+  document.getElementById('msg').innerText = 'Admin: ' + user.email;
+
+  const { data, error } = await supabaseClient.from('results').select('*').order('created_at', { ascending: false });
+  if(error){ document.getElementById('out').innerText = 'Error: ' + error.message; return; }
+
+  window._data = data || [];
+  document.getElementById('out').innerHTML = `<p><b>Total results:</b> ${window._data.length}</p>
+  <table><tr><th>User ID</th><th>Module</th><th>Aptitude /15</th><th>Fit /5</th><th>Time (sec)</th><th>Date</th></tr>
+  ${window._data.map(r => `<tr><td>${r.user_id.slice(0,8)}...</td><td>${r.module}</td><td>${r.aptitude}</td><td>${r.fit}</td><td>${r.time_seconds || ''}</td><td>${r.created_at || ''}</td></tr>`).join('')}
+  </table>`;
+}
+
+function exportCSV(){
+  if(!window._data){ alert('No data to export'); return; }
+  let csv = 'user_id,module,aptitude,fit,time_seconds,created_at\n';
+  window._data.forEach(r => {
+    csv += `${r.user_id},${r.module},${r.aptitude},${r.fit},${r.time_seconds || ''},${r.created_at || ''}\n`;
+  });
+  let a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = 'pickyourmajor-export.csv';
+  a.click();
+}
+
+load();
+</script>
+</body>
+</html>
