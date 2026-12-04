@@ -1,4 +1,4 @@
-File 6 - supabase.js
+supabase.js
 
  // Fill with your Supabase project values
  // Get them from: Supabase Dashboard > Project Settings > API
